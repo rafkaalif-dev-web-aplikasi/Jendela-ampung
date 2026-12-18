@@ -2,64 +2,76 @@ package com.example.jendelaapung
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
-import android.graphics.PixelFormat
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.*
 
-/** Satu jendela mengambang: bisa digeser (judul), diubah ukuran (pojok kanan bawah), dilipat, ditutup. */
+/**
+ * Jendela mini (browser / catatan): geser lewat judul, ubah ukuran di pojok kanan bawah,
+ * lipat, tutup. Didorong ke pinggir layar: berubah jadi tab kecil, tarik ke dalam untuk membuka.
+ */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-class FloatWindow(private val c: Context, kind: String, private val onClose: (FloatWindow) -> Unit) {
-    private val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private fun dp(v: Int) = (v * c.resources.displayMetrics.density).toInt()
-    private val root = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
-    private val lp = WindowManager.LayoutParams(
-        dp(300), dp(400), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
+class FloatWindow(private val c: Context, private val wm: WindowManager, kind: String, private val onClose: (FloatWindow) -> Unit) {
+    private val dm = c.resources.displayMetrics
+    private fun dp(v: Int) = T.dp(c, v)
+    private val root = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        background = T.rr(c, T.SURFACE, 14, T.S2)
+        outlineProvider = ViewOutlineProvider.BACKGROUND
+        clipToOutline = true
+    }
+    private val fullH = dp(400)
+    private val lp = T.lp(minOf(dm.widthPixels - dp(40), dp(320)), fullH, T.NTM or T.NL).apply {
         x = dp(30); y = dp(120)
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
     }
     private var web: WebView? = null
     private var removed = false
+    private var tab: View? = null
+    private var side = 0
+
+    private fun upd() { runCatching { wm.updateViewLayout(root, lp) } }
 
     init {
-        val bar = LinearLayout(c).apply { setBackgroundColor(Color.parseColor("#1f9d55")); gravity = Gravity.CENTER_VERTICAL }
-        val title = TextView(c).apply {
-            text = if (kind == "web") "Browser" else "Catatan"
-            setTextColor(Color.WHITE); setPadding(dp(10), dp(8), dp(10), dp(8))
+        val bar = LinearLayout(c).apply { setBackgroundColor(T.S2); gravity = Gravity.CENTER_VERTICAL }
+        val title = T.tv(c, if (kind == "web") "Browser" else "Catatan", 14f, T.TEXT, true).apply {
+            setPadding(dp(14), dp(10), dp(10), dp(10))
         }
         val body = FrameLayout(c)
-        fun tb(t: String, f: () -> Unit) = Button(c).apply {
-            text = t; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { f() }
+        fun tb(t: String, f: () -> Unit) = T.tv(c, t, 20f, T.SUB).apply {
+            gravity = Gravity.CENTER; setOnClickListener { f() }
         }
         bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(tb("–") {
             val hide = body.visibility == View.VISIBLE
             body.visibility = if (hide) View.GONE else View.VISIBLE
-            lp.height = if (hide) -2 else dp(400); wm.updateViewLayout(root, lp)
-        }, LinearLayout.LayoutParams(dp(48), dp(40)))
-        bar.addView(tb("×") { close() }, LinearLayout.LayoutParams(dp(48), dp(40)))
+            lp.height = if (hide) -2 else fullH
+            upd()
+        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(tb("×") { close() }, LinearLayout.LayoutParams(dp(44), dp(40)))
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // geser jendela lewat bilah judul
         var dx = 0f; var dy = 0f; var sx = 0; var sy = 0
         title.setOnTouchListener { _, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y }
                 MotionEvent.ACTION_MOVE -> {
-                    lp.x = sx + (e.rawX - dx).toInt(); lp.y = sy + (e.rawY - dy).toInt()
-                    wm.updateViewLayout(root, lp)
+                    lp.x = sx + (e.rawX - dx).toInt()
+                    lp.y = (sy + (e.rawY - dy).toInt()).coerceAtLeast(dp(24))
+                    upd()
+                }
+                MotionEvent.ACTION_UP -> {
+                    val w = dm.widthPixels
+                    if (lp.x <= dp(12)) dock(-1) else if (lp.x + lp.width >= w - dp(12)) dock(1)
                 }
             }
             true
@@ -67,8 +79,7 @@ class FloatWindow(private val c: Context, kind: String, private val onClose: (Fl
 
         if (kind == "web") buildWeb(body) else buildNote(body)
 
-        // pegangan ubah ukuran
-        val grip = TextView(c).apply { text = "◢"; setTextColor(Color.GRAY); gravity = Gravity.END; setPadding(0, 0, dp(6), 0) }
+        val grip = T.tv(c, "◢", 14f, T.SUB).apply { gravity = Gravity.END; setPadding(0, 0, dp(8), dp(2)) }
         var w0 = 0; var h0 = 0
         grip.setOnTouchListener { _, e ->
             when (e.action) {
@@ -76,23 +87,64 @@ class FloatWindow(private val c: Context, kind: String, private val onClose: (Fl
                 MotionEvent.ACTION_MOVE -> {
                     lp.width = maxOf(dp(200), w0 + (e.rawX - dx).toInt())
                     lp.height = maxOf(dp(160), h0 + (e.rawY - dy).toInt())
-                    wm.updateViewLayout(root, lp)
+                    upd()
                 }
             }
             true
         }
-        root.addView(grip, LinearLayout.LayoutParams(-1, dp(28)))
-        wm.addView(root, lp)
+        root.addView(grip, LinearLayout.LayoutParams(-1, dp(26)))
+        runCatching { wm.addView(root, lp) }
+    }
+
+    private fun dock(s: Int) {
+        side = s
+        runCatching { wm.removeView(root) }
+        val tw = dp(28); val th = dp(88)
+        val v = TextView(c).apply {
+            text = if (s < 0) "›" else "‹"
+            textSize = 20f; setTextColor(T.ACCENT); gravity = Gravity.CENTER
+            background = T.rr(c, T.SURFACE, 10, T.ACCENT)
+        }
+        val tlp = T.lp(tw, th, T.NF or T.NTM or T.NL).apply {
+            x = if (s < 0) 0 else dm.widthPixels - tw
+            y = lp.y + dp(20)
+        }
+        var sx = 0f; var moved = false
+        v.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; moved = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val inward = (e.rawX - sx) * (if (side < 0) 1 else -1)
+                    if (!moved && inward > dp(16)) { moved = true; undock() }
+                }
+                MotionEvent.ACTION_UP -> if (!moved) undock()
+            }
+            true
+        }
+        tab = v
+        runCatching { wm.addView(v, tlp) }
+    }
+
+    private fun undock() {
+        tab?.let { runCatching { wm.removeView(it) } }
+        tab = null
+        lp.x = if (side < 0) dp(12) else dm.widthPixels - lp.width - dp(12)
+        side = 0
+        runCatching { wm.addView(root, lp) }
     }
 
     private fun buildWeb(body: FrameLayout) {
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         val url = EditText(c).apply {
-            hint = "Cari atau ketik alamat"; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
+            hint = "Cari atau ketik alamat"; setHintTextColor(T.SUB); setTextColor(T.TEXT)
+            textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
+            background = T.rr(c, T.S2, 8)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val wv = WebView(c).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             webViewClient = WebViewClient()
+            setBackgroundColor(T.SURFACE)
             loadUrl("https://duckduckgo.com")
         }
         web = wv
@@ -107,7 +159,7 @@ class FloatWindow(private val c: Context, kind: String, private val onClose: (Fl
             )
             true
         }
-        col.addView(url, LinearLayout.LayoutParams(-1, -2))
+        col.addView(url, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
         col.addView(wv, LinearLayout.LayoutParams(-1, 0, 1f))
         body.addView(col, FrameLayout.LayoutParams(-1, -1))
     }
@@ -115,12 +167,15 @@ class FloatWindow(private val c: Context, kind: String, private val onClose: (Fl
     private fun buildNote(body: FrameLayout) {
         val sp = c.getSharedPreferences("catatan", Context.MODE_PRIVATE)
         val et = EditText(c).apply {
-            hint = "Tulis catatan..."; gravity = Gravity.TOP or Gravity.START
+            hint = "Tulis catatan..."; setHintTextColor(T.SUB); setTextColor(T.TEXT)
+            textSize = 15f; background = null
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             setText(sp.getString("isi", ""))
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { sp.edit().putString("isi", s.toString()).apply() }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
             })
         }
         body.addView(et, FrameLayout.LayoutParams(-1, -1))
@@ -129,8 +184,9 @@ class FloatWindow(private val c: Context, kind: String, private val onClose: (Fl
     fun remove() {
         if (removed) return
         removed = true
-        web?.destroy()
         runCatching { wm.removeView(root) }
+        tab?.let { runCatching { wm.removeView(it) } }
+        web?.destroy()
     }
 
     fun close() { remove(); onClose(this) }

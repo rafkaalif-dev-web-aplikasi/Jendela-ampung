@@ -1,16 +1,17 @@
 # Jendela Apung
 
-Aplikasi jendela mengambang gratis, tanpa iklan.
+Aplikasi jendela mengambang, gratis, tanpa iklan.
 
-- Mode 1 (aplikasi apa saja): membuka aplikasi lain dalam mode freeform lewat Shizuku, tanpa root.
-- Mode 2 (tanpa Shizuku): jendela mini sendiri (browser dan catatan) memakai izin tampil di atas aplikasi lain.
+- Gelembung: logo kecil melayang di pinggir layar. Ketuk, pilih aplikasi, langsung jadi jendela mengambang.
+- Jendela mini sendiri: browser dan catatan, bisa digeser, diubah ukurannya, dilipat.
+- Sembunyi di pinggir: dorong jendela ke tepi layar, jadi tab kecil. Tarik tab ke dalam (atau ketuk) untuk memunculkannya lagi.
+  Untuk aplikasi lain fitur ini eksperimental, tergantung versi Android.
+- Aplikasi apa saja: lewat Shizuku (tanpa root).
 
-## Cara build tanpa PC
-1. Upload folder ini ke repo GitHub (gratis).
-2. Buka tab Actions, jalankan "Build APK".
-3. Unduh APK dari bagian Artifacts, lalu pasang di HP.
+## Build tanpa PC
+Upload ke GitHub, buka tab Actions, jalankan "Build APK", unduh dari Artifacts.
 
 ## Cara pakai
-1. Pasang dan jalankan Shizuku (via Wireless debugging).
-2. Buka Jendela Apung, ketuk 1 (izin Shizuku), 2 (aktifkan freeform), 3 (izin overlay).
-3. Ketuk aplikasi di daftar untuk membukanya sebagai jendela mengambang.
+1. Jalankan Shizuku (Wireless debugging).
+2. Di Jendela Apung ikuti bagian PERSIAPAN sampai semua bertanda terisi.
+3. Ketuk "Aktifkan gelembung".
