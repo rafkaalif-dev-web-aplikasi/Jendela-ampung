@@ -21,7 +21,7 @@ object Launcher {
             }
             if (id > 0) {
                 val w = dm.widthPixels; val hh = dm.heightPixels
-                Sh.run("am task resize $id ${w / 10} ${hh * 15 / 100} ${w * 9 / 10} ${hh * 70 / 100}")
+                Sh.run("am task resize $id ${w * 14 / 100} ${hh * 18 / 100} ${w * 86 / 100} ${hh * 64 / 100}")
             }
             h.post { onTask(id) }
         }.start()

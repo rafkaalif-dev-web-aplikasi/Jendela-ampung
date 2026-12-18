@@ -28,8 +28,8 @@ class FloatWindow(private val c: Context, private val wm: WindowManager, kind: S
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
     }
-    private val fullH = dp(400)
-    private val lp = T.lp(minOf(dm.widthPixels - dp(40), dp(320)), fullH, T.NTM or T.NL).apply {
+    private val fullH = dp(330)
+    private val lp = T.lp(minOf(dm.widthPixels - dp(60), dp(270)), fullH, T.NTM or T.NL).apply {
         x = dp(30); y = dp(120)
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
     }
@@ -42,11 +42,11 @@ class FloatWindow(private val c: Context, private val wm: WindowManager, kind: S
 
     init {
         val bar = LinearLayout(c).apply { setBackgroundColor(T.S2); gravity = Gravity.CENTER_VERTICAL }
-        val title = T.tv(c, if (kind == "web") "Browser" else "Catatan", 14f, T.TEXT, true).apply {
-            setPadding(dp(14), dp(10), dp(10), dp(10))
+        val title = T.tv(c, if (kind == "web") "Browser" else "Catatan", 13f, T.TEXT, true).apply {
+            setPadding(dp(12), dp(6), dp(8), dp(6))
         }
         val body = FrameLayout(c)
-        fun tb(t: String, f: () -> Unit) = T.tv(c, t, 20f, T.SUB).apply {
+        fun tb(t: String, f: () -> Unit) = T.tv(c, t, 18f, T.SUB).apply {
             gravity = Gravity.CENTER; setOnClickListener { f() }
         }
         bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
@@ -55,8 +55,8 @@ class FloatWindow(private val c: Context, private val wm: WindowManager, kind: S
             body.visibility = if (hide) View.GONE else View.VISIBLE
             lp.height = if (hide) -2 else fullH
             upd()
-        }, LinearLayout.LayoutParams(dp(44), dp(40)))
-        bar.addView(tb("×") { close() }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        }, LinearLayout.LayoutParams(dp(36), dp(32)))
+        bar.addView(tb("×") { close() }, LinearLayout.LayoutParams(dp(36), dp(32)))
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 

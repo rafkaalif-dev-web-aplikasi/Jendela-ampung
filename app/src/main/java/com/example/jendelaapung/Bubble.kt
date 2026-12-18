@@ -12,7 +12,7 @@ import kotlin.math.hypot
 /** Logo melayang. Dilepas di pinggir: separuh tersembunyi. Disentuh atau ditarik: muncul. */
 @SuppressLint("ClickableViewAccessibility")
 class Bubble(private val c: Context, private val wm: WindowManager, private val onTap: (Bubble) -> Unit) {
-    private val size = T.dp(c, 50)
+    val size = T.dp(c, 42)
     private val W get() = c.resources.displayMetrics.widthPixels
     private val H get() = c.resources.displayMetrics.heightPixels
     private val v = FrameLayout(c).apply {
@@ -20,7 +20,7 @@ class Bubble(private val c: Context, private val wm: WindowManager, private val 
             shape = GradientDrawable.OVAL
             setColor(T.SURFACE); setStroke(T.dp(c, 1), T.ACCENT)
         }
-        val p = T.dp(c, 11)
+        val p = T.dp(c, 9)
         setPadding(p, p, p, p)
         addView(LogoView(c))
     }
@@ -37,6 +37,9 @@ class Bubble(private val c: Context, private val wm: WindowManager, private val 
             start()
         }
     }
+
+    fun isLeft() = lp.x + size / 2 < W / 2
+    fun y() = lp.y
 
     fun show() { runCatching { wm.addView(v, lp) }; v.alpha = .6f }
     fun remove() { anim?.cancel(); runCatching { wm.removeView(v) } }

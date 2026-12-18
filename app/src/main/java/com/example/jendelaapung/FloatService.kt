@@ -56,7 +56,7 @@ class FloatService : Service() {
     private fun openPanel(b: Bubble) {
         if (panel != null) return
         b.reveal()
-        panel = Panel(this, wm, { launch(it.pkg, it.cls, it.label) }, { mini(it) }, { panel = null; bubble?.dock() })
+        panel = Panel(this, wm, b.isLeft(), b.y(), b.size, { launch(it.pkg, it.cls, it.label) }, { mini(it) }, { panel = null; bubble?.dock() })
             .also { it.show() }
     }
 
